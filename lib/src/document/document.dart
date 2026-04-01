@@ -60,6 +60,10 @@ class Document {
 
   final Rules _rules = Rules.getInstance();
 
+  /// Internal flag to skip recording changes in history when applying deltas.
+  /// Used by [format] when [ignoreRecord] is true.
+  bool _ignoreRecord = false;
+
   void setCustomRules(List<Rule> customRules) {
     _rules.setCustomRules(customRules);
   }
@@ -81,7 +85,10 @@ class Document {
   /// produces a change event with its source set to [ChangeSource.local].
   ///
   /// Returns an instance of [Delta] actually composed into this document.
-  Delta insert(int index, Object? data, {int replaceLength = 0}) {
+  ///
+  /// If [ignoreRecord] is true, the change will not be recorded in the undo/redo history.
+  Delta insert(int index, Object? data,
+      {int replaceLength = 0, bool ignoreRecord = false}) {
     assert(index >= 0);
     assert(data is String || data is Embeddable);
     if (data is Embeddable) {
@@ -92,7 +99,10 @@ class Document {
 
     final delta = _rules.apply(RuleType.insert, this, index,
         data: data, len: replaceLength);
+    final previousIgnoreRecord = _ignoreRecord;
+    _ignoreRecord = ignoreRecord;
     compose(delta, ChangeSource.local);
+    _ignoreRecord = previousIgnoreRecord;
     return delta;
   }
 
@@ -102,11 +112,16 @@ class Document {
   /// produces a [Change] with source set to [ChangeSource.local].
   ///
   /// Returns an instance of [Delta] actually composed into this document.
-  Delta delete(int index, int len) {
+  ///
+  /// If [ignoreRecord] is true, the change will not be recorded in the undo/redo history.
+  Delta delete(int index, int len, {bool ignoreRecord = false}) {
     assert(index >= 0 && len > 0);
     final delta = _rules.apply(RuleType.delete, this, index, len: len);
     if (delta.isNotEmpty) {
+      final previousIgnoreRecord = _ignoreRecord;
+      _ignoreRecord = ignoreRecord;
       compose(delta, ChangeSource.local);
+      _ignoreRecord = previousIgnoreRecord;
     }
     return delta;
   }
@@ -168,7 +183,10 @@ class Document {
   /// Returns an instance of [Delta] actually composed into this document.
   /// The returned [Delta] may be empty in which case this document remains
   /// unchanged and no change event is published to the [changes] stream.
-  Delta format(int index, int len, Attribute? attribute) {
+  ///
+  /// If [ignoreRecord] is true, the change will not be recorded in the undo/redo history.
+  Delta format(int index, int len, Attribute? attribute,
+      {bool ignoreRecord = false}) {
     assert(index >= 0 && len >= 0 && attribute != null);
 
     var delta = Delta();
@@ -176,7 +194,10 @@ class Document {
     final formatDelta = _rules.apply(RuleType.format, this, index,
         len: len, attribute: attribute);
     if (formatDelta.isNotEmpty) {
+      final previousIgnoreRecord = _ignoreRecord;
+      _ignoreRecord = ignoreRecord;
       compose(formatDelta, ChangeSource.local);
+      _ignoreRecord = previousIgnoreRecord;
       delta = delta.compose(formatDelta);
     }
 
@@ -473,9 +494,13 @@ class Document {
     }
     assert(_delta == _root.toDelta(), 'Compose failed');
     cachedPlainText = null;
-    final change = DocChange(originalDelta, delta, changeSource);
-    documentChangeObserver.add(change);
-    history.handleDocChange(change);
+
+    // Skip recording and notifications if _ignoreRecord is true
+    if (!_ignoreRecord) {
+      final change = DocChange(originalDelta, delta, changeSource);
+      documentChangeObserver.add(change);
+      history.handleDocChange(change);
+    }
   }
 
   HistoryChanged undo() {

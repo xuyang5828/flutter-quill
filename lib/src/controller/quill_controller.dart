@@ -356,6 +356,7 @@ class QuillController extends ChangeNotifier {
     int len,
     Attribute? attribute, {
     @experimental bool shouldNotifyListeners = true,
+    bool ignoreRecord = false,
   }) {
     if (len == 0 && attribute!.key != Attribute.link.key) {
       // Add the attribute to our toggledStyle.
@@ -363,7 +364,8 @@ class QuillController extends ChangeNotifier {
       toggledStyle = toggledStyle.put(attribute);
     }
 
-    final change = document.format(index, len, attribute);
+    final change =
+        document.format(index, len, attribute, ignoreRecord: ignoreRecord);
     // Transform selection against the composed change and give priority to
     // the change. This is needed in cases when format operation actually
     // inserts data into the document (e.g. embeds).
