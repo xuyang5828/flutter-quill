@@ -18,10 +18,10 @@ screenshots:
     path: example/assets/images/screenshot_4.png
 
 environment:
-  sdk: '>=3.0.0 <4.0.0'
+  sdk: ">=3.0.0 <4.0.0"
   flutter: ">=3.0.0"
 
-# The versions listed here indicate the minimum required for dependencies 
+# The versions listed here indicate the minimum required for dependencies
 # and do not affect those used in the client's application.
 # For more information, visit:
 # https://dart.dev/tools/pub/dependencies#version-constraints
@@ -40,7 +40,7 @@ dependencies:
   quiver: ^3.2.0
   meta: ^1.7.0
   html: ^0.15.0
-  intl: '>=0.19.0 <0.21.0'
+  intl: ">=0.19.0 <0.21.0"
 
   flutter_colorpicker: ^1.1.0
 
@@ -52,7 +52,8 @@ dependencies:
   # Plugins
   url_launcher: ^6.2.1
   flutter_keyboard_visibility_temp_fork: ^0.1.1
-  quill_native_bridge: ^11.0.0
+  quill_native_bridge:
+    path: ../quill-native-bridge/quill_native_bridge
 
 dev_dependencies:
   flutter_lints: ^5.0.0

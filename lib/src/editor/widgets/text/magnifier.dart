@@ -16,12 +16,10 @@ class QuillMagnifier extends StatelessWidget {
     return Positioned(
       top: position.dy,
       left: position.dx,
-      child: Container(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(20),
-        ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(20),
+        clipBehavior: Clip.hardEdge,
         child: RawMagnifier(
-          clipBehavior: Clip.hardEdge,
           decoration: MagnifierDecoration(
             shape:
                 RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),

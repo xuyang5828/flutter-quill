@@ -10,6 +10,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
 import '../common/utils/platform.dart';
+import '../editor_toolbar_shared/color.dart';
 import '../controller/quill_controller.dart';
 import '../document/attribute.dart';
 import '../document/document.dart';

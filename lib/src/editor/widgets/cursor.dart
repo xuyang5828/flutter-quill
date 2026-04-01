@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 
 import '../../common/utils/platform.dart';
+import '../../editor_toolbar_shared/color.dart';
 import 'box.dart';
 
 /// Style properties of editing cursor.

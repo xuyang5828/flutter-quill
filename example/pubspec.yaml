@@ -1,18 +1,18 @@
 name: flutter_quill_example
 description: "Demonstrates how to use the flutter_quill package."
-publish_to: 'none'
+publish_to: "none"
 version: 0.1.0+1
 
 environment:
-  sdk: ^3.5.0
-  flutter: ">=3.24.0"
+  sdk: ^3.4.0
+  flutter: ">=3.22.0"
 
 dependencies:
   flutter:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
-  
+
   flutter_quill: ^11.0.0-dev.4
   flutter_quill_extensions: ^11.0.0-dev.3
   path: ^1.9.0
@@ -20,7 +20,8 @@ dependencies:
 dev_dependencies:
   flutter_test:
     sdk: flutter
-  flutter_lints: ^5.0.0
+  # 【flutter 3.22.0 适配 】  5.0.0 =》 4.0.0
+  flutter_lints: ^4.0.0
   flutter_quill_test: ^11.0.0-dev.2
   integration_test:
     sdk: flutter

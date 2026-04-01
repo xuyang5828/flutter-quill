@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../common/structs/horizontal_spacing.dart';
+import '../../editor_toolbar_shared/color.dart';
 import '../../common/structs/vertical_spacing.dart';
 import '../../common/utils/platform.dart';
 import '../../document/attribute.dart';

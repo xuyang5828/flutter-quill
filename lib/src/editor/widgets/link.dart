@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../../editor_toolbar_shared/color.dart';
 import '../../controller/quill_controller.dart';
 import '../../document/attribute.dart';
 import '../../document/nodes/node.dart';

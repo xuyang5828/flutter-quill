@@ -1,6 +1,7 @@
 // The corner radius of the floating cursor in pixels.
 import 'dart:ui';
 
+import '../../editor_toolbar_shared/color.dart';
 import 'cursor.dart';
 
 const Radius _kFloatingCaretRadius = Radius.circular(1);
