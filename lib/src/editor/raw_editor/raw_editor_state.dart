@@ -94,6 +94,12 @@ class QuillRawEditorState extends EditorState
   bool get dirty => _dirty;
   bool _dirty = false;
 
+  // Cache for line rendering (enableCacheLines)
+  Map<String, EditableTextLine> _lines = {};
+  Map<String, EditableTextLine> _buildingLines = {};
+  double? _lastFontSize;
+  Color? _lastTextColor;
+
   @override
   void insertContent(KeyboardInsertedContent content) {
     assert(widget.config.contentInsertionConfiguration?.allowedMimeTypes
@@ -636,10 +642,53 @@ class QuillRawEditorState extends EditorState
       }
     }
     _dirty = false;
+    // Commit cache (enableCacheLines)
+    if (widget.config.enableCacheLines) {
+      _lines = _buildingLines;
+    }
     return result;
   }
 
   EditableTextLine _getEditableTextLineFromNode(
+      Line node, BuildContext context, Map<String, Attribute<dynamic>> attrs) {
+    if (!widget.config.enableCacheLines) {
+      return _buildEditableTextLine(node, context, attrs);
+    }
+
+    // Cache invalidation for font size and text color
+    final newFontSize = _styles?.paragraph?.style.fontSize;
+    final newTextColor = _styles?.paragraph?.style.color;
+    if (_lastFontSize != newFontSize) {
+      _lines.clear();
+      _lastFontSize = newFontSize;
+    }
+    if (_lastTextColor != newTextColor) {
+      _lines.clear();
+      _lastTextColor = newTextColor;
+    }
+
+    final hash = '${node.hashCode}_${node.toDelta().toString()}';
+
+    final isSelectionContainNode = controller.selection.start <
+            node.documentOffset &&
+        controller.selection.end > node.documentOffset + node.length;
+    final isNodeContainsSelection = node
+            .containsOffset(controller.selection.baseOffset) ||
+        node.containsOffset(controller.selection.extentOffset) ||
+        isSelectionContainNode;
+    if (isNodeContainsSelection) {
+      return _buildEditableTextLine(node, context, attrs);
+    } else if (_lines[hash] != null) {
+      _buildingLines[hash] = _lines[hash]!;
+      return _buildingLines[hash]!;
+    } else {
+      final editableTextLine = _buildEditableTextLine(node, context, attrs);
+      _buildingLines[hash] = editableTextLine;
+      return editableTextLine;
+    }
+  }
+
+  EditableTextLine _buildEditableTextLine(
       Line node, BuildContext context, Map<String, Attribute<dynamic>> attrs) {
     final textLine = TextLine(
       line: node,

@@ -65,6 +65,7 @@ class QuillRawEditorConfig {
     this.contentInsertionConfiguration,
     this.textInputAction = TextInputAction.newline,
     this.requestKeyboardFocusOnCheckListChanged = false,
+    this.enableCacheLines = false,
     this.enableScribble = false,
     this.onScribbleActivated,
     this.scribbleAreaInsets,
@@ -396,6 +397,9 @@ class QuillRawEditorConfig {
   /// When there is a change the check list values
   /// should we request keyboard focus??
   final bool requestKeyboardFocusOnCheckListChanged;
+
+  /// Whether to enable caching of rendered lines for better performance.
+  final bool enableCacheLines;
 
   final TextInputAction textInputAction;
 

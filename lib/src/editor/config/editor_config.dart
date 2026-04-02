@@ -80,6 +80,7 @@ class QuillEditorConfig {
     this.editorKey,
     this.requestKeyboardFocusOnCheckListChanged = false,
     this.textInputAction = TextInputAction.newline,
+    this.enableCacheLines = false,
     this.enableScribble = false,
     this.onScribbleActivated,
     this.scribbleAreaInsets,
@@ -459,6 +460,16 @@ class QuillEditorConfig {
   /// Default to [TextInputAction.newline]
   final TextInputAction textInputAction;
 
+  /// Whether to enable caching of rendered lines for better performance.
+  ///
+  /// When set to true, the editor will cache rendered lines and reuse them
+  /// when possible, improving performance for large documents.
+  ///
+  /// The cache is invalidated when font size, text color, or selection changes.
+  ///
+  /// Defaults to false.
+  final bool enableCacheLines;
+
   /// Enable Scribble? Currently Apple Pencil only, defaults to false.
   final bool enableScribble;
 
@@ -527,6 +538,7 @@ class QuillEditorConfig {
     TextSelectionThemeData? textSelectionThemeData,
     bool? requestKeyboardFocusOnCheckListChanged,
     TextInputAction? textInputAction,
+    bool? enableCacheLines,
     bool? enableScribble,
     void Function()? onScribbleActivated,
     EdgeInsets? scribbleAreaInsets,
@@ -596,6 +608,7 @@ class QuillEditorConfig {
           requestKeyboardFocusOnCheckListChanged ??
               this.requestKeyboardFocusOnCheckListChanged,
       textInputAction: textInputAction ?? this.textInputAction,
+      enableCacheLines: enableCacheLines ?? this.enableCacheLines,
       enableScribble: enableScribble ?? this.enableScribble,
       onScribbleActivated: onScribbleActivated ?? this.onScribbleActivated,
       scribbleAreaInsets: scribbleAreaInsets ?? this.scribbleAreaInsets,
