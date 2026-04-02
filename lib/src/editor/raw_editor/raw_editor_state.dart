@@ -669,13 +669,13 @@ class QuillRawEditorState extends EditorState
 
     final hash = '${node.hashCode}_${node.toDelta().toString()}';
 
-    final isSelectionContainNode = controller.selection.start <
-            node.documentOffset &&
-        controller.selection.end > node.documentOffset + node.length;
-    final isNodeContainsSelection = node
-            .containsOffset(controller.selection.baseOffset) ||
-        node.containsOffset(controller.selection.extentOffset) ||
-        isSelectionContainNode;
+    final isSelectionContainNode =
+        controller.selection.start < node.documentOffset &&
+            controller.selection.end > node.documentOffset + node.length;
+    final isNodeContainsSelection =
+        node.containsOffset(controller.selection.baseOffset) ||
+            node.containsOffset(controller.selection.extentOffset) ||
+            isSelectionContainNode;
     if (isNodeContainsSelection) {
       return _buildEditableTextLine(node, context, attrs);
     } else if (_lines[hash] != null) {
@@ -1132,6 +1132,7 @@ class QuillRawEditorState extends EditorState
             ? null
             : (context) => widget.config.contextMenuBuilder!(context, this),
         dragOffsetNotifier: widget.dragOffsetNotifier,
+        magnifierInfoNotifier: widget.magnifierInfoNotifier,
       );
       _selectionOverlay!.handlesVisible = _shouldShowSelectionHandles();
       _selectionOverlay!.showHandles();

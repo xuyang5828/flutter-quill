@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
-typedef QuillMagnifierBuilder = Widget Function(Offset dragPosition);
+typedef QuillMagnifierBuilder = Widget Function(
+    Offset dragPosition, MagnifierInfo magnifierInfo);
 
-Widget defaultQuillMagnifierBuilder(Offset dragPosition) =>
+Widget defaultQuillMagnifierBuilder(
+        Offset dragPosition, MagnifierInfo magnifierInfo) =>
     QuillMagnifier(dragPosition: dragPosition);
 
 class QuillMagnifier extends StatelessWidget {

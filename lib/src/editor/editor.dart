@@ -200,6 +200,10 @@ class QuillEditorState extends State<QuillEditor>
   /// {@macro drag_offset_notifier}
   final dragOffsetNotifier = isMobileApp ? ValueNotifier<Offset?>(null) : null;
 
+  /// The magnifier info notifier for the magnifier.
+  final magnifierInfoNotifier =
+      isMobileApp ? ValueNotifier<MagnifierInfo?>(null) : null;
+
   @override
   void initState() {
     super.initState();
@@ -265,6 +269,7 @@ class QuillEditorState extends State<QuillEditor>
       key: _editorKey,
       controller: controller,
       dragOffsetNotifier: dragOffsetNotifier,
+      magnifierInfoNotifier: magnifierInfoNotifier,
       config: QuillRawEditorConfig(
         characterShortcutEvents: widget.config.characterShortcutEvents,
         spaceShortcutEvents: widget.config.spaceShortcutEvents,
@@ -337,6 +342,7 @@ class QuillEditorState extends State<QuillEditor>
             detectWordBoundary: config.detectWordBoundary,
             child: child,
             dragOffsetNotifier: dragOffsetNotifier,
+            magnifierInfoNotifier: magnifierInfoNotifier,
             quillMagnifierBuilder: config.quillMagnifierBuilder,
           )
         : child;

@@ -12,6 +12,7 @@ class QuillRawEditor extends StatefulWidget {
     required this.config,
     required this.controller,
     this.dragOffsetNotifier,
+    this.magnifierInfoNotifier,
     super.key,
   })  : assert(config.maxHeight == null || config.maxHeight! > 0,
             'maxHeight cannot be null'),
@@ -47,6 +48,9 @@ class QuillRawEditor extends StatefulWidget {
   /// displayed and show the context menu when dragging is complete.
   /// {@endtemplate}
   final ValueNotifier<Offset?>? dragOffsetNotifier;
+
+  /// The magnifier info notifier for positioning the magnifier.
+  final ValueNotifier<MagnifierInfo?>? magnifierInfoNotifier;
 
   @override
   State<StatefulWidget> createState() => QuillRawEditorState();

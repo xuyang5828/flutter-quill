@@ -363,6 +363,7 @@ class EditorTextSelectionGestureDetectorBuilder {
     Key? key,
     bool detectWordBoundary = true,
     ValueNotifier<Offset?>? dragOffsetNotifier,
+    ValueNotifier<MagnifierInfo?>? magnifierInfoNotifier,
     QuillMagnifierBuilder? quillMagnifierBuilder,
   }) {
     return EditorTextSelectionGestureDetector(
@@ -383,6 +384,7 @@ class EditorTextSelectionGestureDetectorBuilder {
       behavior: behavior,
       detectWordBoundary: detectWordBoundary,
       dragOffsetNotifier: dragOffsetNotifier,
+      magnifierInfoNotifier: magnifierInfoNotifier,
       quillMagnifierBuilder: quillMagnifierBuilder,
       child: child,
     );

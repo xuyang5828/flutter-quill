@@ -78,6 +78,7 @@ class EditorTextSelectionOverlay {
     this.dragStartBehavior = DragStartBehavior.start,
     this.handlesVisible = false,
     this.dragOffsetNotifier,
+    this.magnifierInfoNotifier,
   }) {
     // Clipboard status is only checked on first instance of
     // ClipboardStatusNotifier
@@ -97,6 +98,9 @@ class EditorTextSelectionOverlay {
 
   /// The offset of the drag handle used to position the magnifier.
   ValueNotifier<Offset?>? dragOffsetNotifier;
+
+  /// The magnifier info for positioning the magnifier.
+  ValueNotifier<MagnifierInfo?>? magnifierInfoNotifier;
 
   /// Whether selection handles are visible.
   ///
@@ -274,6 +278,7 @@ class EditorTextSelectionOverlay {
           position: position,
           dragStartBehavior: dragStartBehavior,
           dragOffsetNotifier: dragOffsetNotifier,
+          magnifierInfoNotifier: magnifierInfoNotifier,
         ));
   }
 
@@ -400,6 +405,7 @@ class _TextSelectionHandleOverlay extends StatefulWidget {
     required this.selectionControls,
     this.dragStartBehavior = DragStartBehavior.start,
     this.dragOffsetNotifier,
+    this.magnifierInfoNotifier,
   });
 
   final TextSelection selection;
@@ -412,6 +418,7 @@ class _TextSelectionHandleOverlay extends StatefulWidget {
   final TextSelectionControls selectionControls;
   final DragStartBehavior dragStartBehavior;
   final ValueNotifier<Offset?>? dragOffsetNotifier;
+  final ValueNotifier<MagnifierInfo?>? magnifierInfoNotifier;
 
   @override
   _TextSelectionHandleOverlayState createState() =>
@@ -479,11 +486,13 @@ class _TextSelectionHandleOverlayState
     final lineHeight = widget.renderObject.preferredLineHeight(textPosition);
     final handleSize = widget.selectionControls.getHandleSize(lineHeight);
     _dragPosition = details.globalPosition + Offset(0, -handleSize.height);
+    _updateMagnifierInfo(textPosition, details.globalPosition);
   }
 
   void _handleDragEnd(DragEndDetails details) {
     // when the drag is complete, we need to clear the drag offset
     widget.dragOffsetNotifier?.value = null;
+    widget.magnifierInfoNotifier?.value = null;
   }
 
   void _handleDragUpdate(DragUpdateDetails details) {
@@ -493,6 +502,7 @@ class _TextSelectionHandleOverlayState
         widget.renderObject.getPositionForOffset(details.globalPosition);
     if (widget.selection.isCollapsed) {
       widget.onSelectionHandleChanged(TextSelection.fromPosition(position));
+      _updateMagnifierInfo(position, details.globalPosition);
       return;
     }
 
@@ -523,6 +533,40 @@ class _TextSelectionHandleOverlayState
     }
 
     widget.onSelectionHandleChanged(newSelection);
+    _updateMagnifierInfo(position, details.globalPosition);
+  }
+
+  void _updateMagnifierInfo(
+      TextPosition position, Offset globalGesturePosition) {
+    final globalRenderEditableTopLeft =
+        widget.renderObject.localToGlobal(Offset.zero);
+    final localCaretRect = widget.renderObject.getLocalRectForCaret(position);
+
+    final lineAtOffset = widget.renderObject.getLineAtOffset(position);
+    final positionAtEndOfLine = TextPosition(
+      offset: lineAtOffset.extentOffset,
+      affinity: TextAffinity.upstream,
+    );
+
+    final positionAtBeginningOfLine = TextPosition(
+      offset: lineAtOffset.baseOffset,
+    );
+
+    final lineBoundaries = Rect.fromPoints(
+      widget.renderObject
+          .getLocalRectForCaret(positionAtBeginningOfLine)
+          .topCenter,
+      widget.renderObject
+          .getLocalRectForCaret(positionAtEndOfLine)
+          .bottomCenter,
+    );
+
+    widget.magnifierInfoNotifier?.value = MagnifierInfo(
+      fieldBounds: globalRenderEditableTopLeft & widget.renderObject.size,
+      globalGesturePosition: globalGesturePosition,
+      caretRect: localCaretRect.shift(globalRenderEditableTopLeft),
+      currentLineBoundaries: lineBoundaries.shift(globalRenderEditableTopLeft),
+    );
   }
 
   void _handleTap() {
@@ -679,6 +723,7 @@ class EditorTextSelectionGestureDetector extends StatefulWidget {
     this.behavior,
     this.detectWordBoundary = true,
     this.dragOffsetNotifier,
+    this.magnifierInfoNotifier,
     this.quillMagnifierBuilder,
     super.key,
   });
@@ -759,6 +804,8 @@ class EditorTextSelectionGestureDetector extends StatefulWidget {
 
   final ValueNotifier<Offset?>? dragOffsetNotifier;
 
+  final ValueNotifier<MagnifierInfo?>? magnifierInfoNotifier;
+
   final QuillMagnifierBuilder? quillMagnifierBuilder;
 
   @override
@@ -782,10 +829,14 @@ class _EditorTextSelectionGestureDetectorState
   // The last offset of the drag gesture.
   Offset? _magnifierPosition;
 
+  // The magnifier info for positioning.
+  MagnifierInfo? _magnifierInfo;
+
   @override
   void initState() {
     // when the drag offset changes (from handle drag or 1st selection update the magnifier)
     widget.dragOffsetNotifier?.addListener(_dragOffsetListener);
+    widget.magnifierInfoNotifier?.addListener(_magnifierInfoListener);
     super.initState();
   }
 
@@ -794,6 +845,7 @@ class _EditorTextSelectionGestureDetectorState
     _doubleTapTimer?.cancel();
     _dragUpdateThrottleTimer?.cancel();
     widget.dragOffsetNotifier?.removeListener(_dragOffsetListener);
+    widget.magnifierInfoNotifier?.removeListener(_magnifierInfoListener);
     super.dispose();
   }
 
@@ -813,6 +865,16 @@ class _EditorTextSelectionGestureDetectorState
       if (mounted) {
         setState(() {
           _magnifierPosition = position;
+        });
+      }
+    });
+  }
+
+  void _magnifierInfoListener() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        setState(() {
+          _magnifierInfo = widget.magnifierInfoNotifier?.value;
         });
       }
     });
@@ -1061,11 +1123,14 @@ class _EditorTextSelectionGestureDetectorState
       behavior: widget.behavior,
       child: (widget.quillMagnifierBuilder == null)
           ? widget.child
+          // Allow quillMagnifierBuilder to paint above the editor (default Stack clips overflow).
           : Stack(
+              clipBehavior: Clip.none,
               children: [
                 widget.child,
-                if (_magnifierPosition != null)
-                  widget.quillMagnifierBuilder!(_magnifierPosition!)
+                if (_magnifierPosition != null && _magnifierInfo != null)
+                  widget.quillMagnifierBuilder!(
+                      _magnifierPosition!, _magnifierInfo!)
               ],
             ),
     );
