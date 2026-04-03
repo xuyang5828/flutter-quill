@@ -14,11 +14,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `magnifierInfoNotifier` on `QuillEditor` / `QuillRawEditor` (mobile) to publish `MagnifierInfo` (field bounds, caret rect, current line boundaries, gesture position) while dragging selection handles, so custom magnifiers can align with Flutter’s magnifier APIs.
 - When `quillMagnifierBuilder` is set, the selection gesture `Stack` uses `clipBehavior: Clip.none` so the magnifier can paint outside the editor bounds.
+- `QuillMagnifierConfiguration` for magnifier Overlay configuration (size, aboveFocalPoint, dragResistance).
+- `buildMagnifierInfo()` helper function to construct `MagnifierInfo` from render object and gesture position.
+- `computeQuillMagnifierGlobalTopLeft()` for Overlay magnifier positioning.
+- `QuillMagnifierLensBuilder` typedef for lens content builder (without positioning).
 
 ### Changed
 
 - **Breaking:** `QuillMagnifierBuilder` is now `Widget Function(Offset dragPosition, MagnifierInfo magnifierInfo)` instead of `Widget Function(Offset dragPosition)`. Custom builders must accept the second argument; `defaultQuillMagnifierBuilder` signature updated accordingly.
-
+- **Breaking:** `quillMagnifierBuilder` config option replaced with `magnifierConfiguration` (`QuillMagnifierConfiguration`) for cleaner API and Overlay-based positioning.
+- Magnifier now uses Flutter `Overlay` instead of `Stack` for global positioning, avoiding AppBar occlusion issues.
 - Added localization support for `mn` (Mongolian, Mongolia)
 
 ## [11.5.0] - 2025-10-18

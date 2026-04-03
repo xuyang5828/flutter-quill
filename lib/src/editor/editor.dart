@@ -24,6 +24,7 @@ import 'widgets/box.dart';
 import 'widgets/cursor.dart';
 import 'widgets/delegate.dart';
 import 'widgets/float_cursor.dart';
+import 'widgets/text/magnifier.dart';
 import 'widgets/text/text_selection.dart';
 
 /// Base interface for editable render objects.
@@ -315,7 +316,7 @@ class QuillEditorState extends State<QuillEditor>
         scrollPhysics: config.scrollPhysics,
         embedBuilder: _getEmbedBuilder,
         textSpanBuilder: config.textSpanBuilder,
-        quillMagnifierBuilder: config.quillMagnifierBuilder,
+        magnifierConfiguration: config.magnifierConfiguration,
         linkActionPickerDelegate: config.linkActionPickerDelegate,
         customStyleBuilder: config.customStyleBuilder,
         customRecognizerBuilder: config.customRecognizerBuilder,
@@ -343,7 +344,7 @@ class QuillEditorState extends State<QuillEditor>
             child: child,
             dragOffsetNotifier: dragOffsetNotifier,
             magnifierInfoNotifier: magnifierInfoNotifier,
-            quillMagnifierBuilder: config.quillMagnifierBuilder,
+            magnifierConfiguration: config.magnifierConfiguration,
           )
         : child;
 
@@ -459,6 +460,16 @@ class _QuillEditorSelectionGestureDetectorBuilder
         details.globalPosition - details.offsetFromOrigin,
         details.globalPosition,
         SelectionChangedCause.longPress,
+      );
+    }
+
+    // Update magnifier info after position changes
+    if (renderEditor != null) {
+      final position = renderEditor!.getPositionForOffset(details.globalPosition);
+      _state.magnifierInfoNotifier?.value = buildMagnifierInfo(
+        renderEditor!,
+        position,
+        details.globalPosition,
       );
     }
   }
@@ -617,6 +628,16 @@ class _QuillEditorSelectionGestureDetectorBuilder
         Feedback.forLongPress(_state.context);
       }
     }
+
+    // Update magnifier info after selection is made
+    if (renderEditor != null) {
+      final position = renderEditor!.getPositionForOffset(details.globalPosition);
+      _state.magnifierInfoNotifier?.value = buildMagnifierInfo(
+        renderEditor!,
+        position,
+        details.globalPosition,
+      );
+    }
   }
 
   @override
@@ -635,6 +656,8 @@ class _QuillEditorSelectionGestureDetectorBuilder
         }
       }
     }
+    // Clear magnifier info when long press ends
+    _state.magnifierInfoNotifier?.value = null;
     super.onSingleLongTapEnd(details);
   }
 }

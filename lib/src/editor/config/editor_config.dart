@@ -60,7 +60,6 @@ class QuillEditorConfig {
     this.enableAlwaysIndentOnTab = false,
     this.embedBuilders,
     this.textSpanBuilder = defaultSpanBuilder,
-    this.quillMagnifierBuilder,
     this.unknownEmbedBuilder,
     @experimental this.searchConfig = const QuillSearchConfig(),
     this.linkActionPickerDelegate = defaultLinkActionPickerDelegate,
@@ -87,6 +86,7 @@ class QuillEditorConfig {
     this.readOnlyMouseCursor = SystemMouseCursors.text,
     this.onPerformAction,
     @experimental this.customLeadingBlockBuilder,
+    this.magnifierConfiguration,
   });
 
   @experimental
@@ -376,10 +376,13 @@ class QuillEditorConfig {
   /// To add a magnifier when selecting, specify a builder that returns the magnfier widget
   ///
   /// The default is no magnifier
+  /// Configuration for the magnifier Overlay.
   ///
-  /// There is a provided magnifier [QuillMagnifier] that is available via the function
-  /// defaultQuillMagnifierBuilder
-  final QuillMagnifierBuilder? quillMagnifierBuilder;
+  /// When specified, the magnifier will be displayed using an Overlay at
+  /// computed global coordinates, avoiding AppBar遮挡 issues.
+  ///
+  /// Set to [QuillMagnifierConfiguration.disabled] or null to disable.
+  final QuillMagnifierConfiguration? magnifierConfiguration;
 
   /// See [search](https://github.com/singerdmx/flutter-quill/blob/master/doc/configurations/search.md)
   /// page for docs.
@@ -543,6 +546,7 @@ class QuillEditorConfig {
     void Function()? onScribbleActivated,
     EdgeInsets? scribbleAreaInsets,
     void Function(TextInputAction action)? onPerformAction,
+    QuillMagnifierConfiguration? magnifierConfiguration,
   }) {
     return QuillEditorConfig(
       customLeadingBlockBuilder:
@@ -613,6 +617,7 @@ class QuillEditorConfig {
       onScribbleActivated: onScribbleActivated ?? this.onScribbleActivated,
       scribbleAreaInsets: scribbleAreaInsets ?? this.scribbleAreaInsets,
       onPerformAction: onPerformAction ?? this.onPerformAction,
+      magnifierConfiguration: magnifierConfiguration ?? this.magnifierConfiguration,
     );
   }
 }

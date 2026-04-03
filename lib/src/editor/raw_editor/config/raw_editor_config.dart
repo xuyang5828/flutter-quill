@@ -72,7 +72,7 @@ class QuillRawEditorConfig {
     this.readOnlyMouseCursor = SystemMouseCursors.text,
     this.onPerformAction,
     @experimental this.customLeadingBuilder,
-    this.quillMagnifierBuilder,
+    this.magnifierConfiguration,
   });
 
   /// Controls whether this editor has keyboard focus.
@@ -415,6 +415,11 @@ class QuillRawEditorConfig {
   /// Called when a text input action is performed.
   final void Function(TextInputAction action)? onPerformAction;
 
-  /// Used to build the [QuillMagnifier] when long-pressing/dragging selection
-  final QuillMagnifierBuilder? quillMagnifierBuilder;
+  /// Configuration for the magnifier Overlay.
+  ///
+  /// When specified, the magnifier will be displayed using an Overlay at
+  /// computed global coordinates, avoiding AppBar遮挡 issues.
+  ///
+  /// Set to [QuillMagnifierConfiguration.disabled] or null to disable.
+  final QuillMagnifierConfiguration? magnifierConfiguration;
 }
