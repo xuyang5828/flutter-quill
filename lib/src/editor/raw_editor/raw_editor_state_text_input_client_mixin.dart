@@ -154,6 +154,15 @@ mixin RawEditorStateTextInputClientMixin on EditorState
     if (!hasConnection) {
       return;
     }
+    if (!textEditingValue.selection.isCollapsed) {
+      // Collapse selection when closing connection to remove selection background
+      widget.controller.updateSelection(
+        TextSelection.collapsed(
+          offset: textEditingValue.selection.extentOffset,
+        ),
+        ChangeSource.local,
+      );
+    }
     _textInputConnection!.close();
     _textInputConnection = null;
     _lastKnownRemoteTextEditingValue = null;
