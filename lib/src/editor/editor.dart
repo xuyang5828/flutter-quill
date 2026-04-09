@@ -465,7 +465,8 @@ class _QuillEditorSelectionGestureDetectorBuilder
 
     // Update magnifier info after position changes
     if (renderEditor != null) {
-      final position = renderEditor!.getPositionForOffset(details.globalPosition);
+      final position =
+          renderEditor!.getPositionForOffset(details.globalPosition);
       _state.magnifierInfoNotifier?.value = buildMagnifierInfo(
         renderEditor!,
         position,
@@ -631,7 +632,8 @@ class _QuillEditorSelectionGestureDetectorBuilder
 
     // Update magnifier info after selection is made
     if (renderEditor != null) {
-      final position = renderEditor!.getPositionForOffset(details.globalPosition);
+      final position =
+          renderEditor!.getPositionForOffset(details.globalPosition);
       _state.magnifierInfoNotifier?.value = buildMagnifierInfo(
         renderEditor!,
         position,
@@ -721,6 +723,7 @@ class RenderEditor extends RenderEditableContainerBox
         _endHandleLayerLink = endHandleLayerLink,
         _cursorController = cursorController,
         _maxContentWidth = maxContentWidth,
+        _offset = offset,
         super(
           container: document.root,
         );

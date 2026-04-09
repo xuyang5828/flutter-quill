@@ -450,6 +450,9 @@ class QuillRawEditorState extends EditorState
               child: QuillRawEditorMultiChildRenderObject(
                 key: _editorKey,
                 document: doc,
+                offset: _scrollController.hasClients
+                    ? _scrollController.position
+                    : null,
                 selection: controller.selection,
                 hasFocus: _hasFocus,
                 scrollable: widget.config.scrollable,
