@@ -432,6 +432,8 @@ class QuillRawEditorState extends EditorState
                     cursorController: _cursorCont,
                     floatingCursorDisabled:
                         widget.config.floatingCursorDisabled,
+                    editorTopOffset: widget.config.editorTopOffset,
+                    visibleViewportHeight: widget.config.visibleViewportHeight,
                     children: _buildChildren(doc, context),
                   ),
                 ),
@@ -466,6 +468,8 @@ class QuillRawEditorState extends EditorState
                 padding: widget.config.padding,
                 maxContentWidth: widget.config.maxContentWidth,
                 floatingCursorDisabled: widget.config.floatingCursorDisabled,
+                editorTopOffset: widget.config.editorTopOffset,
+                visibleViewportHeight: widget.config.visibleViewportHeight,
                 children: _buildChildren(doc, context),
               ),
             ),

@@ -334,6 +334,8 @@ class QuillEditorState extends State<QuillEditor>
         readOnlyMouseCursor: config.readOnlyMouseCursor,
         textInputAction: config.textInputAction,
         onPerformAction: config.onPerformAction,
+        editorTopOffset: config.editorTopOffset,
+        visibleViewportHeight: config.visibleViewportHeight,
       ),
     );
 
@@ -717,6 +719,8 @@ class RenderEditor extends RenderEditableContainerBox
     EdgeInsets floatingCursorAddedMargin =
         const EdgeInsets.fromLTRB(4, 4, 4, 5),
     double? maxContentWidth,
+    double editorTopOffset = 0,
+    double? visibleViewportHeight,
   })  : _hasFocus = hasFocus,
         _extendSelectionOrigin = selection,
         _startHandleLayerLink = startHandleLayerLink,
@@ -724,6 +728,8 @@ class RenderEditor extends RenderEditableContainerBox
         _cursorController = cursorController,
         _maxContentWidth = maxContentWidth,
         _offset = offset,
+        _editorTopOffset = editorTopOffset,
+        _visibleViewportHeight = visibleViewportHeight,
         super(
           container: document.root,
         );
@@ -731,6 +737,8 @@ class RenderEditor extends RenderEditableContainerBox
   final CursorCont _cursorController;
   final bool floatingCursorDisabled;
   final bool scrollable;
+  double _editorTopOffset;
+  double? _visibleViewportHeight;
 
   Document document;
   TextSelection selection;
@@ -855,6 +863,22 @@ class RenderEditor extends RenderEditableContainerBox
       return;
     }
     scrollBottomInset = value;
+    markNeedsPaint();
+  }
+
+  void setEditorTopOffset(double value) {
+    if (_editorTopOffset == value) {
+      return;
+    }
+    _editorTopOffset = value;
+    markNeedsPaint();
+  }
+
+  set visibleViewportHeight(double? value) {
+    if (_visibleViewportHeight == value) {
+      return;
+    }
+    _visibleViewportHeight = value;
     markNeedsPaint();
   }
 
@@ -1193,7 +1217,9 @@ class RenderEditor extends RenderEditableContainerBox
       _paintFloatingCursor(context, offset);
     }
     defaultPaint(context, offset);
-    _updateSelectionExtentsVisibility(offset + _paintOffset);
+
+    _updateSelectionExtentsVisibility(
+        offset + _paintOffset + Offset(0, _editorTopOffset));
     _paintHandleLayers(context, getEndpointsForSelection(selection));
 
     if (_hasFocus &&

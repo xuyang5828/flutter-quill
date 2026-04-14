@@ -73,6 +73,8 @@ class QuillRawEditorConfig {
     this.onPerformAction,
     @experimental this.customLeadingBuilder,
     this.magnifierConfiguration,
+    this.editorTopOffset = 0,
+    this.visibleViewportHeight,
   });
 
   /// Controls whether this editor has keyboard focus.
@@ -422,4 +424,17 @@ class QuillRawEditorConfig {
   ///
   /// Set to [QuillMagnifierConfiguration.disabled] or null to disable.
   final QuillMagnifierConfiguration? magnifierConfiguration;
+
+  /// The top offset of the editor within the viewport.
+  ///
+  /// This is used to correctly calculate the visible region when the editor
+  /// is placed inside a scrollable container with other widgets (like a title)
+  /// above it.
+  final double editorTopOffset;
+
+  /// The height of the visible viewport.
+  ///
+  /// When set, this is used instead of the editor's height to determine
+  /// whether selection handles are visible.
+  final double? visibleViewportHeight;
 }

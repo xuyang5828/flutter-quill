@@ -25,6 +25,8 @@ class QuillRawEditorMultiChildRenderObject
     this.padding = EdgeInsets.zero,
     this.maxContentWidth,
     this.offset,
+    this.editorTopOffset = 0,
+    this.visibleViewportHeight,
   });
 
   final ViewportOffset? offset;
@@ -42,6 +44,8 @@ class QuillRawEditorMultiChildRenderObject
   final double? maxContentWidth;
   final CursorCont cursorController;
   final bool floatingCursorDisabled;
+  final double editorTopOffset;
+  final double? visibleViewportHeight;
 
   @override
   RenderEditor createRenderObject(BuildContext context) {
@@ -61,6 +65,8 @@ class QuillRawEditorMultiChildRenderObject
       maxContentWidth: maxContentWidth,
       scrollBottomInset: scrollBottomInset,
       floatingCursorDisabled: floatingCursorDisabled,
+      editorTopOffset: editorTopOffset,
+      visibleViewportHeight: visibleViewportHeight,
     );
   }
 
@@ -81,6 +87,8 @@ class QuillRawEditorMultiChildRenderObject
       ..onSelectionChanged = onSelectionChanged
       ..setScrollBottomInset(scrollBottomInset)
       ..setPadding(padding)
-      ..maxContentWidth = maxContentWidth;
+      ..maxContentWidth = maxContentWidth
+      ..setEditorTopOffset(editorTopOffset)
+      ..visibleViewportHeight = visibleViewportHeight;
   }
 }

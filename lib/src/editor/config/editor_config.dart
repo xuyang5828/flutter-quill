@@ -43,6 +43,8 @@ class QuillEditorConfig {
     this.enableInteractiveSelection = true,
     this.enableSelectionToolbar = true,
     this.scrollBottomInset = 0,
+    this.editorTopOffset = 0,
+    this.visibleViewportHeight,
     this.minHeight,
     this.maxHeight,
     this.maxContentWidth,
@@ -202,6 +204,24 @@ class QuillEditorConfig {
   /// by default it will by true
   final bool scrollable;
   final double scrollBottomInset;
+
+  /// The top offset of the editor within the viewport.
+  ///
+  /// This is used to correctly calculate the visible region when the editor
+  /// is placed inside a scrollable container with other widgets (like a title)
+  /// above it. The value should be the height of any widgets above the editor.
+  ///
+  /// Defaults to 0.
+  final double editorTopOffset;
+
+  /// The height of the visible viewport.
+  ///
+  /// When set, this is used instead of the editor's height to determine
+  /// whether selection handles are visible. This is useful when the editor
+  /// is embedded in a larger scrollable area.
+  ///
+  /// Defaults to null, which means the editor's own height is used.
+  final double? visibleViewportHeight;
 
   /// Enables always indenting when the TAB key is pressed.
   ///
@@ -497,6 +517,8 @@ class QuillEditorConfig {
     bool? disableClipboard,
     bool? scrollable,
     double? scrollBottomInset,
+    double? editorTopOffset,
+    double? visibleViewportHeight,
     bool? enableAlwaysIndentOnTab,
     EdgeInsetsGeometry? padding,
     bool? autoFocus,
@@ -560,6 +582,9 @@ class QuillEditorConfig {
       scrollable: scrollable ?? this.scrollable,
       onKeyPressed: onKeyPressed ?? this.onKeyPressed,
       scrollBottomInset: scrollBottomInset ?? this.scrollBottomInset,
+      editorTopOffset: editorTopOffset ?? this.editorTopOffset,
+      visibleViewportHeight:
+          visibleViewportHeight ?? this.visibleViewportHeight,
       enableAlwaysIndentOnTab:
           enableAlwaysIndentOnTab ?? this.enableAlwaysIndentOnTab,
       padding: padding ?? this.padding,
@@ -617,7 +642,8 @@ class QuillEditorConfig {
       onScribbleActivated: onScribbleActivated ?? this.onScribbleActivated,
       scribbleAreaInsets: scribbleAreaInsets ?? this.scribbleAreaInsets,
       onPerformAction: onPerformAction ?? this.onPerformAction,
-      magnifierConfiguration: magnifierConfiguration ?? this.magnifierConfiguration,
+      magnifierConfiguration:
+          magnifierConfiguration ?? this.magnifierConfiguration,
     );
   }
 }
