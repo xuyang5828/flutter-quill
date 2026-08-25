@@ -45,7 +45,8 @@ class QuillRawEditorState extends EditorState
         WidgetsBindingObserver,
         TickerProviderStateMixin<QuillRawEditor>,
         RawEditorStateTextInputClientMixin,
-        RawEditorStateSelectionDelegateMixin {
+        RawEditorStateSelectionDelegateMixin,
+        UndoManagerClient {
   late final EditorKeyboardShortcutsActionsManager _shortcutActionsManager;
 
   final GlobalKey _editorKey = GlobalKey();
@@ -856,6 +857,7 @@ class QuillRawEditorState extends EditorState
 
   void _didChangeTextEditingValueListener() {
     _didChangeTextEditingValue(controller.ignoreFocusOnTextChange);
+    _updateSystemUndoState();
   }
 
   @override
@@ -917,6 +919,7 @@ class QuillRawEditorState extends EditorState
       // Focus
       widget.config.focusNode.addListener(_handleFocusChanged);
     }
+    _updateSystemUndoClient();
   }
 
   // KeyboardVisibilityController only checks for keyboards that
@@ -1023,6 +1026,9 @@ class QuillRawEditorState extends EditorState
     _selectionOverlay?.dispose();
     _selectionOverlay = null;
     controller.removeListener(_didChangeTextEditingValueListener);
+    if (UndoManager.client == this) {
+      UndoManager.client = null;
+    }
     if (!widget.config.readOnly) {
       widget.config.focusNode.removeListener(_handleFocusChanged);
       composingRange.removeListener(_onComposingRangeChanged);
@@ -1162,8 +1168,57 @@ class QuillRawEditorState extends EditorState
     } else {
       WidgetsBinding.instance.removeObserver(this);
     }
+    _updateSystemUndoClient();
     updateKeepAlive();
   }
+
+  void _updateSystemUndoClient() {
+    if (!isIosApp) {
+      return;
+    }
+    if (_hasFocus && !widget.config.readOnly) {
+      UndoManager.client = this;
+      _updateSystemUndoState();
+    } else if (UndoManager.client == this) {
+      UndoManager.client = null;
+    }
+  }
+
+  void _updateSystemUndoState() {
+    if (isIosApp && UndoManager.client == this) {
+      UndoManager.setUndoState(canUndo: canUndo, canRedo: canRedo);
+    }
+  }
+
+  @override
+  void handlePlatformUndo(UndoDirection direction) {
+    switch (direction) {
+      case UndoDirection.undo:
+        undo();
+      case UndoDirection.redo:
+        redo();
+    }
+  }
+
+  @override
+  void undo() {
+    if (canUndo) {
+      controller.undo();
+    }
+  }
+
+  @override
+  void redo() {
+    if (canRedo) {
+      controller.redo();
+    }
+  }
+
+  @override
+  bool get canUndo => controller.hasUndo;
+
+  @override
+  bool get canRedo => controller.hasRedo;
 
   void _onChangedClipboardStatus() {
     if (!mounted) return;
