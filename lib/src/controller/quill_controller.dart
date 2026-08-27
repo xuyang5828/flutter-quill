@@ -568,7 +568,7 @@ class QuillController extends ChangeNotifier {
       return true;
     }
 
-    const enableExternalRichPasteDefault = true;
+    const enableExternalRichPasteDefault = false;
     if (clipboardConfig?.enableExternalRichPaste ??
         enableExternalRichPasteDefault) {
       final pasteHtmlSuccess = await pasteHTML();
