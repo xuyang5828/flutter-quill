@@ -15,8 +15,9 @@ extension QuillControllerPaste on QuillController {
     required Delta pasteDelta,
   }) {
     if (clipboardText != null) {
-      /// Internal copy-paste preserves styles and embeds
-      if (clipboardText == pastePlainText &&
+      // Preserve styles and embeds for internal copy-paste when enabled.
+      if ((config.clipboardConfig?.enableInternalRichPaste ?? false) &&
+          clipboardText == pastePlainText &&
           pastePlainText.isNotEmpty &&
           pasteDelta.isNotEmpty) {
         replaceText(selection.start, selection.end - selection.start,
