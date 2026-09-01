@@ -13,6 +13,7 @@ class QuillClipboardConfig {
     @experimental this.onGifPaste,
     @experimental this.onRichTextPaste,
     @experimental this.onPlainTextPaste,
+    this.enableInternalRichPaste = false,
     @experimental this.enableExternalRichPaste,
   });
 
@@ -83,6 +84,12 @@ class QuillClipboardConfig {
   /// Return modified text to override the pasted content, or `null` to use the default.
   @experimental
   final Future<String?> Function(String plainText)? onPlainTextPaste;
+
+  /// Determines whether rich text copied from another Quill editor is pasted
+  /// with its styles and embeds.
+  ///
+  /// Defaults to `false`.
+  final bool enableInternalRichPaste;
 
   /// Determines if rich text pasting from external sources (system clipboard) is enabled.
   ///

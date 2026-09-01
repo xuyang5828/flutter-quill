@@ -133,7 +133,7 @@ void main() {
       expect(controller.document.toPlainText(), '[insert]\n');
     });
 
-    test('Delta simple', () async {
+    test('Delta simple when internal rich paste is enabled', () async {
       final source = QuillController.basic()
         ..compose(Delta()..insert('Plain text'),
             const TextSelection.collapsed(offset: 0), ChangeSource.local)
@@ -148,7 +148,11 @@ void main() {
             ..insert('n ')
             ..insert('te', {'bold': true}));
       //
-      final controller = QuillController.basic()
+      final controller = QuillController.basic(
+        config: const QuillControllerConfig(
+          clipboardConfig: QuillClipboardConfig(enableInternalRichPaste: true),
+        ),
+      )
         ..compose(Delta()..insert('[]'),
             const TextSelection.collapsed(offset: 0), ChangeSource.local)
         ..updateSelection(
@@ -166,7 +170,7 @@ void main() {
       expect(controller.selection, const TextSelection.collapsed(offset: 5));
     });
 
-    test('Delta multi line', () async {
+    test('Delta multi line when internal rich paste is enabled', () async {
       const blockAttribute = Attribute.ol;
       const plainSelection = 'BC\nDEF\nGHI\nJK';
       final source = QuillController.basic()
@@ -198,7 +202,11 @@ void main() {
             ..insert('J')
             ..insert('K', {'strike': true}));
       //
-      final controller = QuillController.basic()
+      final controller = QuillController.basic(
+        config: const QuillControllerConfig(
+          clipboardConfig: QuillClipboardConfig(enableInternalRichPaste: true),
+        ),
+      )
         ..compose(Delta()..insert('[]'),
             const TextSelection.collapsed(offset: 0), ChangeSource.local)
         ..updateSelection(
