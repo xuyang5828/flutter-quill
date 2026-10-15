@@ -80,15 +80,21 @@ class EditorKeyboardShortcutsActionsManager {
   }
 
   void _replaceText(ReplaceTextIntent intent) {
-    rawEditorState.userUpdateTextEditingValue(
-      intent.currentTextEditingValue
-          .replaced(intent.replacementRange, intent.replacementText),
-      intent.cause,
-    );
+    final value = intent.currentTextEditingValue
+        .replaced(intent.replacementRange, intent.replacementText);
+    if (intent is QuillOperationReplaceTextIntent) {
+      rawEditorState.applyEditingValue(value, operation: intent.operation);
+    } else {
+      rawEditorState.userUpdateTextEditingValue(value, intent.cause);
+    }
   }
 
   late final Action<ReplaceTextIntent> _replaceTextAction =
       CallbackAction<ReplaceTextIntent>(onInvoke: _replaceText);
+
+  late final Action<QuillOperationReplaceTextIntent>
+      _operationReplaceTextAction =
+      CallbackAction<QuillOperationReplaceTextIntent>(onInvoke: _replaceText);
 
   QuillEditorTextBoundary _documentBoundary(
           DirectionalTextEditingIntent intent) =>
@@ -127,6 +133,7 @@ class EditorKeyboardShortcutsActionsManager {
   late final Map<Type, Action<Intent>> _actions = <Type, Action<Intent>>{
     DoNothingAndStopPropagationTextIntent: DoNothingAction(consumesKey: false),
     ReplaceTextIntent: _replaceTextAction,
+    QuillOperationReplaceTextIntent: _operationReplaceTextAction,
     UpdateSelectionIntent: _updateSelectionAction,
     DirectionalFocusIntent: DirectionalFocusAction.forTextField(),
 

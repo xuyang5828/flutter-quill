@@ -1,6 +1,7 @@
 import '../../quill_delta.dart';
 import 'document.dart';
 import 'structs/doc_change.dart';
+import 'structs/edit_operation.dart';
 import 'structs/history_changed.dart';
 
 class History {
@@ -85,7 +86,8 @@ class History {
     }
   }
 
-  HistoryChanged _change(Document doc, List<Delta> source, List<Delta> dest) {
+  HistoryChanged _change(Document doc, List<Delta> source, List<Delta> dest,
+      {EditOperation? operation}) {
     if (source.isEmpty) {
       return const HistoryChanged(false, 0);
     }
@@ -104,17 +106,20 @@ class History {
     dest.add(inverseDelta);
     lastRecorded = 0;
     ignoreChange = true;
-    doc.compose(delta, ChangeSource.local);
-    ignoreChange = false;
+    try {
+      doc.compose(delta, ChangeSource.local, operation: operation);
+    } finally {
+      ignoreChange = false;
+    }
     return HistoryChanged(true, len);
   }
 
-  HistoryChanged undo(Document doc) {
-    return _change(doc, stack.undo, stack.redo);
+  HistoryChanged undo(Document doc, {EditOperation? operation}) {
+    return _change(doc, stack.undo, stack.redo, operation: operation);
   }
 
-  HistoryChanged redo(Document doc) {
-    return _change(doc, stack.redo, stack.undo);
+  HistoryChanged redo(Document doc, {EditOperation? operation}) {
+    return _change(doc, stack.redo, stack.undo, operation: operation);
   }
 }
 

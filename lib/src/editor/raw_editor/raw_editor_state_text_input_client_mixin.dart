@@ -223,34 +223,27 @@ mixin RawEditorStateTextInputClientMixin on EditorState
       return;
     }
 
-    // Check if only composing range changed.
-    if (_lastKnownRemoteTextEditingValue!.text == value.text &&
-        _lastKnownRemoteTextEditingValue!.selection == value.selection) {
-      // This update only modifies composing range. Since we don't keep track
-      // of composing range we just need to update last known value here.
-      // This check fixes an issue on Android when it sends
-      // composing updates separately from regular changes for text and
-      // selection.
-      _lastKnownRemoteTextEditingValue = value;
-      return;
-    }
-
-    final effectiveLastKnownValue = _lastKnownRemoteTextEditingValue!;
+    final effectiveLastKnownValue = _lastKnownRemoteTextEditingValue ??
+        widget.controller.plainTextEditingValue;
     _lastKnownRemoteTextEditingValue = value;
     final oldText = effectiveLastKnownValue.text;
     final text = value.text;
     final cursorPosition = value.selection.extentOffset;
     final diff = getDiff(oldText, text, cursorPosition);
-    if (diff.deleted.isEmpty && diff.inserted.isEmpty) {
-      widget.controller.updateSelection(value.selection, ChangeSource.local);
-    } else {
-      widget.controller.replaceText(
-        diff.start,
-        diff.deleted.length,
-        diff.inserted,
-        value.selection,
-      );
-    }
+    // Composition-only confirmation must reach statistics even without text edits.
+    widget.controller.applyPlatformEdit(effectiveLastKnownValue, value,
+        (operation) {
+      if (diff.deleted.isEmpty && diff.inserted.isEmpty) {
+        if (effectiveLastKnownValue.selection != value.selection) {
+          widget.controller
+              .updateSelection(value.selection, ChangeSource.local);
+        }
+      } else {
+        widget.controller.replaceText(
+            diff.start, diff.deleted.length, diff.inserted, value.selection,
+            operation: operation);
+      }
+    });
   }
 
   @override

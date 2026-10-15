@@ -14,6 +14,7 @@ export 'src/document/nodes/leaf.dart';
 export 'src/document/nodes/line.dart';
 export 'src/document/nodes/node.dart';
 export 'src/document/structs/doc_change.dart';
+export 'src/document/structs/edit_operation.dart';
 export 'src/document/style.dart';
 export 'src/editor/editor.dart';
 export 'src/editor/embed/embed_editor_builder.dart';
