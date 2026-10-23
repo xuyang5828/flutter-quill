@@ -123,9 +123,7 @@ class Document {
       if (_openEdits.isEmpty && _deferredCheckpoints.isNotEmpty) {
         final tokens = List<Object>.of(_deferredCheckpoints);
         _deferredCheckpoints.clear();
-        for (final token in tokens) {
-          statisticsCheckpoint(token);
-        }
+        tokens.forEach(statisticsCheckpoint);
       }
     }
   }
