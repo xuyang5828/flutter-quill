@@ -59,7 +59,7 @@ class Document {
   /// Returns contents of this document as [Delta].
   Delta toDelta() => Delta.from(_delta);
 
-  final Rules _rules = Rules.getInstance();
+  final Rules _rules = Rules.createNew();
 
   /// Internal flag to skip recording changes in history when applying deltas.
   /// Used by [format] when [ignoreRecord] is true.

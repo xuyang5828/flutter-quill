@@ -48,10 +48,13 @@ abstract class Rule {
 class Rules {
   Rules(this._rules);
 
+  /// Creates independent custom-rule state using the shared immutable defaults.
+  factory Rules.createNew() => Rules(_defaultRules);
+
   List<Rule> _customRules = [];
 
   final List<Rule> _rules;
-  static final Rules _instance = Rules(const [
+  static const List<Rule> _defaultRules = [
     FormatLinkAtCaretPositionRule(),
     ResolveLineFormatRule(),
     ResolveInlineFormatRule(),
@@ -69,12 +72,10 @@ class Rules {
     PreserveLineStyleOnMergeRule(),
     CatchAllDeleteRule(),
     EnsureLastLineBreakDeleteRule()
-  ]);
-
-  static Rules getInstance() => _instance;
+  ];
 
   void setCustomRules(List<Rule> customRules) {
-    _customRules = customRules;
+    _customRules = List<Rule>.of(customRules);
   }
 
   Delta apply(
@@ -90,8 +91,7 @@ class Rules {
         continue;
       }
       try {
-        final result = rule.apply(document, index,
-            len: len, data: data, attribute: attribute);
+        final result = rule.apply(document, index, len: len, data: data, attribute: attribute);
         if (result != null) {
           return result..trim();
         }
