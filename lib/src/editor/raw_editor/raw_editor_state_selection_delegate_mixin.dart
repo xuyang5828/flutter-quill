@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../delta/delta_diff.dart';
 import '../../document/document.dart';
+import '../../document/structs/edit_operation.dart';
 import 'raw_editor.dart';
 
 mixin RawEditorStateSelectionDelegateMixin on EditorState
@@ -14,7 +15,10 @@ mixin RawEditorStateSelectionDelegateMixin on EditorState
     return widget.controller.plainTextEditingValue;
   }
 
-  set textEditingValue(TextEditingValue value) {
+  set textEditingValue(TextEditingValue value) => applyEditingValue(value);
+
+  /// Applies keyboard Action changes while preserving their explicit operation.
+  void applyEditingValue(TextEditingValue value, {EditOperation? operation}) {
     final cursorPosition = value.selection.extentOffset;
     final oldText = widget.controller.document.toPlainText();
     final newText = value.text;
@@ -26,7 +30,8 @@ mixin RawEditorStateSelectionDelegateMixin on EditorState
     }
 
     widget.controller.replaceTextWithEmbeds(
-        diff.start, diff.deleted.length, diff.inserted, value.selection);
+        diff.start, diff.deleted.length, diff.inserted, value.selection,
+        operation: operation);
   }
 
   @override

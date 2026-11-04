@@ -1,4 +1,4 @@
-import 'dart:async' show StreamController;
+import 'dart:async' show StreamController, Future;
 
 import 'package:meta/meta.dart';
 
@@ -18,6 +18,7 @@ import 'nodes/leaf.dart';
 import 'nodes/line.dart';
 import 'nodes/node.dart';
 import 'structs/doc_change.dart';
+import 'structs/edit_operation.dart';
 import 'structs/history_changed.dart';
 import 'style.dart';
 
@@ -71,6 +72,110 @@ class Document {
   final StreamController<DocChange> documentChangeObserver =
       StreamController.broadcast();
 
+  final StreamController<DocumentEditEvent> _statistics =
+      StreamController<DocumentEditEvent>.broadcast();
+  final Set<EditOperation> _openEdits = {};
+  final List<Object> _deferredCheckpoints = [];
+  int _editSequence = 0;
+  int _revision = 0;
+  int? _compositionId;
+  EditOrigin _compositionOrigin = EditOrigin.unknown;
+
+  /// All actual changes, including ignoreRecord mutations, in application order.
+  Stream<DocumentEditEvent> get statisticsChanges => _statistics.stream;
+
+  /// Whether the document has stopped accepting edits and statistics checkpoints.
+  bool get isClosed => _statistics.isClosed;
+
+  /// Synchronously advanced revision for snapshot consistency checks.
+  int get revision => _revision;
+
+  /// Identifies the current platform composition, if it has not been interrupted.
+  int? get compositionId => _compositionId;
+
+  /// Runs one synchronous command with explicit metadata, restoring no global flags.
+  T edit<T>(EditOrigin origin, T Function(EditOperation operation) action,
+      {int? compositionId}) {
+    if (isClosed) throw StateError('Cannot edit a closed document');
+    // Deleting unconfirmed candidates through a separate command must not deduct them.
+    final effectiveOrigin = _compositionId != null &&
+            (origin == EditOrigin.delete ||
+                origin == EditOrigin.cut ||
+                origin == EditOrigin.input ||
+                origin == EditOrigin.selectedInput)
+        ? EditOrigin.unknown
+        : origin;
+    final operation = EditOperation(++_editSequence, effectiveOrigin, this,
+        compositionId: compositionId);
+    _openEdits.add(operation);
+    _emitStatistics(EditStarted(operation, _revision));
+    var failed = true;
+    try {
+      final result = action(operation);
+      if (result is Future) {
+        throw StateError('Document.edit must only wrap synchronous writes');
+      }
+      failed = false;
+      return result;
+    } finally {
+      _openEdits.remove(operation);
+      _emitStatistics(EditEnded(operation, _revision, failed: failed));
+      if (_openEdits.isEmpty && _deferredCheckpoints.isNotEmpty) {
+        final tokens = List<Object>.of(_deferredCheckpoints);
+        _deferredCheckpoints.clear();
+        tokens.forEach(statisticsCheckpoint);
+      }
+    }
+  }
+
+  /// Queues a boundary after complete commands, never halfway through replacement.
+  void statisticsCheckpoint(Object token) {
+    if (isClosed) throw StateError('Cannot checkpoint a closed document');
+    if (_openEdits.isNotEmpty) {
+      _deferredCheckpoints.add(token);
+      return;
+    }
+    _emitStatistics(EditCheckpoint(token, toDelta(), _revision));
+  }
+
+  /// Starts a composition before the first candidate is written into the document.
+  int startComposition(EditOrigin origin) {
+    finishComposition(commit: false);
+    _compositionId = ++_editSequence;
+    _compositionOrigin = origin;
+    _emitStatistics(EditComposition(
+        _compositionId!, CompositionPhase.start, origin, toDelta(), _revision));
+    return _compositionId!;
+  }
+
+  /// Reports the uncommitted range so already committed prefixes can be released.
+  void updateComposition(int id, {int? start, int? end}) {
+    if (id != _compositionId) return;
+    _emitStatistics(EditComposition(
+        id, CompositionPhase.update, _compositionOrigin, toDelta(), _revision,
+        start: start, end: end));
+  }
+
+  /// Ends composition even when the platform only changed its composing range.
+  void finishComposition({required bool commit}) {
+    final id = _compositionId;
+    if (id == null) return;
+    _compositionId = null;
+    _emitStatistics(EditComposition(
+        id,
+        commit ? CompositionPhase.commit : CompositionPhase.cancel,
+        _compositionOrigin,
+        toDelta(),
+        _revision));
+  }
+
+  /// Does not allocate queued events when statistics have not been enabled.
+  void _emitStatistics(DocumentEditEvent event) {
+    if (!_statistics.isClosed && _statistics.hasListener) {
+      _statistics.add(event);
+    }
+  }
+
   final History history = History();
 
   /// Stream of [DocChange]s applied to this document.
@@ -88,7 +193,9 @@ class Document {
   ///
   /// If [ignoreRecord] is true, the change will not be recorded in the undo/redo history.
   Delta insert(int index, Object? data,
-      {int replaceLength = 0, bool ignoreRecord = false}) {
+      {int replaceLength = 0,
+      bool ignoreRecord = false,
+      EditOperation? operation}) {
     assert(index >= 0);
     assert(data is String || data is Embeddable);
     if (data is Embeddable) {
@@ -101,8 +208,11 @@ class Document {
         data: data, len: replaceLength);
     final previousIgnoreRecord = _ignoreRecord;
     _ignoreRecord = ignoreRecord;
-    compose(delta, ChangeSource.local);
-    _ignoreRecord = previousIgnoreRecord;
+    try {
+      compose(delta, ChangeSource.local, operation: operation);
+    } finally {
+      _ignoreRecord = previousIgnoreRecord;
+    }
     return delta;
   }
 
@@ -114,14 +224,18 @@ class Document {
   /// Returns an instance of [Delta] actually composed into this document.
   ///
   /// If [ignoreRecord] is true, the change will not be recorded in the undo/redo history.
-  Delta delete(int index, int len, {bool ignoreRecord = false}) {
+  Delta delete(int index, int len,
+      {bool ignoreRecord = false, EditOperation? operation}) {
     assert(index >= 0 && len > 0);
     final delta = _rules.apply(RuleType.delete, this, index, len: len);
     if (delta.isNotEmpty) {
       final previousIgnoreRecord = _ignoreRecord;
       _ignoreRecord = ignoreRecord;
-      compose(delta, ChangeSource.local);
-      _ignoreRecord = previousIgnoreRecord;
+      try {
+        compose(delta, ChangeSource.local, operation: operation);
+      } finally {
+        _ignoreRecord = previousIgnoreRecord;
+      }
     }
     return delta;
   }
@@ -132,7 +246,11 @@ class Document {
   /// produces a change event with its source set to [ChangeSource.local].
   ///
   /// Returns an instance of [Delta] actually composed into this document.
-  Delta replace(int index, int len, Object? data) {
+  Delta replace(int index, int len, Object? data, {EditOperation? operation}) {
+    if (operation == null) {
+      return edit(
+          EditOrigin.unknown, (op) => replace(index, len, data, operation: op));
+    }
     assert(index >= 0);
     assert(data is String || data is Embeddable || data is Delta);
 
@@ -154,7 +272,7 @@ class Document {
         delta.push(op);
       }
 
-      compose(delta, ChangeSource.local);
+      compose(delta, ChangeSource.local, operation: operation);
     } else {
       final dataIsNotEmpty = (data is String) ? data.isNotEmpty : true;
 
@@ -163,11 +281,11 @@ class Document {
       // We have to insert before applying delete rules
       // Otherwise delete would be operating on stale document snapshot.
       if (dataIsNotEmpty) {
-        delta = insert(index, data, replaceLength: len);
+        delta = insert(index, data, replaceLength: len, operation: operation);
       }
 
       if (len > 0) {
-        final deleteDelta = delete(index, len);
+        final deleteDelta = delete(index, len, operation: operation);
         delta = delta.compose(deleteDelta);
       }
     }
@@ -186,7 +304,7 @@ class Document {
   ///
   /// If [ignoreRecord] is true, the change will not be recorded in the undo/redo history.
   Delta format(int index, int len, Attribute? attribute,
-      {bool ignoreRecord = false}) {
+      {bool ignoreRecord = false, EditOperation? operation}) {
     assert(index >= 0 && len >= 0 && attribute != null);
 
     var delta = Delta();
@@ -196,8 +314,11 @@ class Document {
     if (formatDelta.isNotEmpty) {
       final previousIgnoreRecord = _ignoreRecord;
       _ignoreRecord = ignoreRecord;
-      compose(formatDelta, ChangeSource.local);
-      _ignoreRecord = previousIgnoreRecord;
+      try {
+        compose(formatDelta, ChangeSource.local, operation: operation);
+      } finally {
+        _ignoreRecord = previousIgnoreRecord;
+      }
       delta = delta.compose(formatDelta);
     }
 
@@ -461,7 +582,17 @@ class Document {
   /// of this document.
   ///
   /// In case the [change] is invalid, behavior of this method is unspecified.
-  void compose(Delta delta, ChangeSource changeSource) {
+  void compose(Delta delta, ChangeSource changeSource,
+      {EditOperation? operation}) {
+    if (operation == null) {
+      return edit<void>(EditOrigin.unknown,
+          (op) => compose(delta, changeSource, operation: op));
+    }
+    if (!identical(operation.documentToken, this) ||
+        !_openEdits.contains(operation)) {
+      throw StateError(
+          'The edit operation is closed or belongs to another document');
+    }
     assert(!documentChangeObserver.isClosed);
     delta.trim();
     assert(delta.isNotEmpty);
@@ -469,6 +600,13 @@ class Document {
     var offset = 0;
     delta = _transform(delta);
     final originalDelta = toDelta();
+    final beforeRevision = _revision;
+    // Independent text commands invalidate any unfinished candidate session.
+    if (_compositionId != null &&
+        operation.origin != EditOrigin.composingCandidate &&
+        delta.toList().any((op) => op.isInsert || op.isDelete)) {
+      finishComposition(commit: false);
+    }
     for (final op in delta.toList()) {
       final style =
           op.attributes != null ? Style.fromJson(op.attributes) : null;
@@ -495,22 +633,34 @@ class Document {
     assert(_delta == _root.toDelta(), 'Compose failed');
     cachedPlainText = null;
 
-    // Skip recording and notifications if _ignoreRecord is true
+    _revision++;
+    final change = DocChange(originalDelta, Delta.from(delta), changeSource,
+        after: toDelta(),
+        operation: operation,
+        beforeRevision: beforeRevision,
+        revision: _revision);
+    // Statistics cover actual changes even when history and UI notifications skip them.
+    _emitStatistics(change);
     if (!_ignoreRecord) {
-      final change = DocChange(originalDelta, delta, changeSource);
       documentChangeObserver.add(change);
       history.handleDocChange(change);
     }
   }
 
-  HistoryChanged undo() {
+  HistoryChanged undo({EditOperation? operation}) {
+    if (operation == null) {
+      return edit(EditOrigin.undo, (op) => undo(operation: op));
+    }
     cachedPlainText = null;
-    return history.undo(this);
+    return history.undo(this, operation: operation);
   }
 
-  HistoryChanged redo() {
+  HistoryChanged redo({EditOperation? operation}) {
+    if (operation == null) {
+      return edit(EditOrigin.redo, (op) => redo(operation: op));
+    }
     cachedPlainText = null;
-    return history.redo(this);
+    return history.redo(this, operation: operation);
   }
 
   bool get hasUndo => history.hasUndo;
@@ -565,6 +715,8 @@ class Document {
   }
 
   void close() {
+    finishComposition(commit: false);
+    _statistics.close();
     documentChangeObserver.close();
     history.clear();
   }

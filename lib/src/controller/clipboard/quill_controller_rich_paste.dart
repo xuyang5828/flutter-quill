@@ -9,6 +9,7 @@ import 'package:meta/meta.dart';
 
 import '../../../quill_delta.dart';
 import '../../delta/delta_x.dart';
+import '../../document/structs/edit_operation.dart';
 import '../../editor_toolbar_controller_shared/clipboard/clipboard_service_provider.dart';
 import '../quill_controller.dart';
 
@@ -87,12 +88,11 @@ extension QuillControllerRichPaste on QuillController {
   }
 
   Future<void> _pasteDelta(Delta clipboardDelta) async {
-    replaceText(
-      selection.start,
-      selection.end - selection.start,
-      // Ensure to await to pass Delta instead of Future<Delta> since this accept Object
-      await getDeltaToPaste(clipboardDelta),
-      TextSelection.collapsed(offset: selection.end),
-    );
+    final delta = await getDeltaToPaste(clipboardDelta);
+    document.edit<void>(EditOrigin.paste, (operation) {
+      replaceText(selection.start, selection.end - selection.start, delta,
+          TextSelection.collapsed(offset: selection.end),
+          operation: operation);
+    });
   }
 }

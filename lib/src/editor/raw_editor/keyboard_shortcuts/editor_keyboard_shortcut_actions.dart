@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../document/attribute.dart';
+import '../../../document/structs/edit_operation.dart';
 import '../../../document/style.dart';
 import '../../../toolbar/buttons/link_style/link_style2_button.dart';
 import '../../../toolbar/buttons/search/search_dialog.dart';
@@ -8,6 +9,18 @@ import '../../editor.dart';
 import '../../widgets/link.dart';
 import '../raw_editor_state.dart';
 import '../raw_editor_text_boundaries.dart';
+
+/// Replacement intent retaining the identity of a keyboard deletion command.
+class QuillOperationReplaceTextIntent extends ReplaceTextIntent {
+  /// Associates the replacement with the operation that produced this intent.
+  const QuillOperationReplaceTextIntent(
+      super.currentTextEditingValue,
+      super.replacementText,
+      super.replacementRange,
+      super.cause,
+      this.operation);
+  final EditOperation operation;
+}
 
 // -------------------------------  Text Actions -------------------------------
 class QuillEditorDeleteTextAction<T extends DirectionalTextEditingIntent>
@@ -38,15 +51,16 @@ class QuillEditorDeleteTextAction<T extends DirectionalTextEditingIntent>
     final selection = state.textEditingValue.selection;
     assert(selection.isValid);
 
-    Object? execute() {
+    Object? execute(EditOperation operation) {
       if (!selection.isCollapsed) {
         return Actions.invoke(
           context!,
-          ReplaceTextIntent(
+          QuillOperationReplaceTextIntent(
               state.textEditingValue,
               '',
               _expandNonCollapsedRange(state.textEditingValue),
-              SelectionChangedCause.keyboard),
+              SelectionChangedCause.keyboard,
+              operation),
         );
       }
 
@@ -57,22 +71,24 @@ class QuillEditorDeleteTextAction<T extends DirectionalTextEditingIntent>
       if (!textBoundary.textEditingValue.selection.isCollapsed) {
         return Actions.invoke(
           context!,
-          ReplaceTextIntent(
+          QuillOperationReplaceTextIntent(
               state.textEditingValue,
               '',
               _expandNonCollapsedRange(textBoundary.textEditingValue),
-              SelectionChangedCause.keyboard),
+              SelectionChangedCause.keyboard,
+              operation),
         );
       }
 
       return Actions.invoke(
         context!,
-        ReplaceTextIntent(
+        QuillOperationReplaceTextIntent(
           textBoundary.textEditingValue,
           '',
           textBoundary
               .getTextBoundaryAt(textBoundary.textEditingValue.selection.base),
           SelectionChangedCause.keyboard,
+          operation,
         ),
       );
     }
@@ -112,7 +128,8 @@ class QuillEditorDeleteTextAction<T extends DirectionalTextEditingIntent>
       postStyle = target;
     }
     //
-    final result = execute();
+    final result =
+        state.controller.document.edit<Object?>(EditOrigin.delete, execute);
     if (postStyle != null) {
       state.controller.forceToggledStyle(postStyle);
     }

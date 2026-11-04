@@ -14,12 +14,14 @@ import '../document/document.dart';
 import '../document/nodes/embeddable.dart';
 import '../document/nodes/leaf.dart';
 import '../document/structs/doc_change.dart';
+import '../document/structs/edit_operation.dart';
 import '../document/style.dart';
 import '../editor/config/editor_config.dart';
 import '../editor/raw_editor/raw_editor_state.dart';
 import '../editor_toolbar_controller_shared/clipboard/clipboard_service_provider.dart';
 import 'clipboard/quill_controller_paste.dart';
 import 'clipboard/quill_controller_rich_paste.dart';
+import 'platform_edit_session.dart';
 import 'quill_controller_config.dart';
 
 typedef ReplaceTextCallback = bool Function(int index, int len, Object? data);
@@ -55,6 +57,14 @@ class QuillController extends ChangeNotifier {
 
   Document get document => _document;
 
+  final PlatformEditSession _platformEditSession = PlatformEditSession();
+
+  /// Tags actual platform writes and retains composition across text callbacks.
+  void applyPlatformEdit(TextEditingValue before, TextEditingValue after,
+      void Function(EditOperation) write) {
+    _platformEditSession.apply(document, before, after, write);
+  }
+
   // Store editor config to pass them to the document to
   // support search within embed objects https://github.com/singerdmx/flutter-quill/pull/2090.
   // For internal use only, should not be exposed as a public API.
@@ -79,6 +89,7 @@ class QuillController extends ChangeNotifier {
   }
 
   set document(Document doc) {
+    _platformEditSession.reset();
     _document = doc;
     _setDocumentSearchProperties();
 
@@ -232,10 +243,10 @@ class QuillController extends ChangeNotifier {
   }
 
   void undo() {
-    final result = document.undo();
-    if (result.changed) {
-      _handleHistoryChange(result.len);
-    }
+    document.edit<void>(EditOrigin.undo, (operation) {
+      final result = document.undo(operation: operation);
+      if (result.changed) _handleHistoryChange(result.len);
+    });
   }
 
   void _handleHistoryChange(int len) {
@@ -248,10 +259,10 @@ class QuillController extends ChangeNotifier {
   }
 
   void redo() {
-    final result = document.redo();
-    if (result.changed) {
-      _handleHistoryChange(result.len);
-    }
+    document.edit<void>(EditOrigin.redo, (operation) {
+      final result = document.redo(operation: operation);
+      if (result.changed) _handleHistoryChange(result.len);
+    });
   }
 
   bool get hasUndo => document.hasUndo;
@@ -259,9 +270,10 @@ class QuillController extends ChangeNotifier {
   bool get hasRedo => document.hasRedo;
 
   /// clear editor
-  void clear() {
+  void clear({EditOperation? operation}) {
     replaceText(0, plainTextEditingValue.text.length - 1, '',
-        const TextSelection.collapsed(offset: 0));
+        const TextSelection.collapsed(offset: 0),
+        operation: operation);
   }
 
   void replaceText(
@@ -271,7 +283,17 @@ class QuillController extends ChangeNotifier {
     TextSelection? textSelection, {
     bool ignoreFocus = false,
     @experimental bool shouldNotifyListeners = true,
+    EditOperation? operation,
   }) {
+    if (operation == null) {
+      document.edit<void>(
+          EditOrigin.unknown,
+          (op) => replaceText(index, len, data, textSelection,
+              ignoreFocus: ignoreFocus,
+              shouldNotifyListeners: shouldNotifyListeners,
+              operation: op));
+      return;
+    }
     assert(data is String || data is Embeddable || data is Delta);
 
     if (onReplaceText != null && !onReplaceText!(index, len, data)) {
@@ -281,7 +303,7 @@ class QuillController extends ChangeNotifier {
     Delta? delta;
     Style? style;
     if (len > 0 || data is! String || data.isNotEmpty) {
-      delta = document.replace(index, len, data);
+      delta = document.replace(index, len, data, operation: operation);
 
       /// Remove block styles as they can only be attached to line endings
       style = Style.attr(Map<String, Attribute>.fromEntries(toggledStyle
@@ -306,7 +328,7 @@ class QuillController extends ChangeNotifier {
         final retainDelta = Delta()
           ..retain(index)
           ..retain(data is String ? data.length : 1, style.toJson());
-        document.compose(retainDelta, ChangeSource.local);
+        document.compose(retainDelta, ChangeSource.local, operation: operation);
       }
     }
 
@@ -345,9 +367,10 @@ class QuillController extends ChangeNotifier {
   void handleDelete(int cursorPosition, bool forward) =>
       onDelete?.call(cursorPosition, forward);
 
-  void formatTextStyle(int index, int len, Style style) {
+  void formatTextStyle(int index, int len, Style style,
+      {EditOperation? operation}) {
     style.attributes.forEach((key, attr) {
-      formatText(index, len, attr);
+      formatText(index, len, attr, operation: operation);
     });
   }
 
@@ -357,6 +380,7 @@ class QuillController extends ChangeNotifier {
     Attribute? attribute, {
     @experimental bool shouldNotifyListeners = true,
     bool ignoreRecord = false,
+    EditOperation? operation,
   }) {
     if (len == 0 && attribute!.key != Attribute.link.key) {
       // Add the attribute to our toggledStyle.
@@ -364,8 +388,8 @@ class QuillController extends ChangeNotifier {
       toggledStyle = toggledStyle.put(attribute);
     }
 
-    final change =
-        document.format(index, len, attribute, ignoreRecord: ignoreRecord);
+    final change = document.format(index, len, attribute,
+        ignoreRecord: ignoreRecord, operation: operation);
     // Transform selection against the composed change and give priority to
     // the change. This is needed in cases when format operation actually
     // inserts data into the document (e.g. embeds).
@@ -541,8 +565,11 @@ class QuillController extends ChangeNotifier {
       if (!copy) {
         if (readOnly) return false;
         final sel = selection;
-        replaceText(sel.start, sel.end - sel.start, '',
-            TextSelection.collapsed(offset: sel.start));
+        document.edit<void>(EditOrigin.cut, (operation) {
+          replaceText(sel.start, sel.end - sel.start, '',
+              TextSelection.collapsed(offset: sel.start),
+              operation: operation);
+        });
       }
       return true;
     }
@@ -683,20 +710,34 @@ class QuillController extends ChangeNotifier {
     TextSelection? textSelection, {
     bool ignoreFocus = false,
     @experimental bool shouldNotifyListeners = true,
+    EditOperation? operation,
   }) {
+    if (operation == null) {
+      document.edit<void>(
+          EditOrigin.unknown,
+          (op) => replaceTextWithEmbeds(index, len, insertedText, textSelection,
+              ignoreFocus: ignoreFocus,
+              shouldNotifyListeners: shouldNotifyListeners,
+              operation: op));
+      return;
+    }
     final containsEmbed =
         insertedText.codeUnits.contains(Embed.kObjectReplacementInt);
     insertedText =
         containsEmbed ? _adjustInsertedText(insertedText) : insertedText;
 
     replaceText(index, len, insertedText, textSelection,
-        ignoreFocus: ignoreFocus, shouldNotifyListeners: shouldNotifyListeners);
+        ignoreFocus: ignoreFocus,
+        shouldNotifyListeners: shouldNotifyListeners,
+        operation: operation);
 
-    _applyPasteStyleAndEmbed(insertedText, index, containsEmbed);
+    _applyPasteStyleAndEmbed(insertedText, index, containsEmbed,
+        operation: operation);
   }
 
   void _applyPasteStyleAndEmbed(
-      String insertedText, int start, bool containsEmbed) {
+      String insertedText, int start, bool containsEmbed,
+      {EditOperation? operation}) {
     if (insertedText == pastePlainText && pastePlainText != '' ||
         containsEmbed) {
       final pos = start;
@@ -706,16 +747,16 @@ class QuillController extends ChangeNotifier {
 
         final local = pos + offset;
         if (styleAndEmbed is Embeddable) {
-          replaceText(local, 0, styleAndEmbed, null);
+          replaceText(local, 0, styleAndEmbed, null, operation: operation);
         } else {
           final style = styleAndEmbed as Style;
           if (style.isInline) {
-            formatTextStyle(local, p.length!, style);
+            formatTextStyle(local, p.length!, style, operation: operation);
           } else if (style.isBlock) {
             final node = document.queryChild(local).node;
             if (node != null && p.length == node.length - 1) {
               for (final attribute in style.values) {
-                document.format(local, 0, attribute);
+                document.format(local, 0, attribute, operation: operation);
               }
             }
           }

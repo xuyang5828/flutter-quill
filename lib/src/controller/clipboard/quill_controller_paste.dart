@@ -15,21 +15,25 @@ extension QuillControllerPaste on QuillController {
     required Delta pasteDelta,
   }) {
     if (clipboardText != null) {
-      // Preserve styles and embeds for internal copy-paste when enabled.
-      if ((config.clipboardConfig?.enableInternalRichPaste ?? false) &&
-          clipboardText == pastePlainText &&
-          pastePlainText.isNotEmpty &&
-          pasteDelta.isNotEmpty) {
-        replaceText(selection.start, selection.end - selection.start,
-            pasteDelta, TextSelection.collapsed(offset: selection.end));
-      } else {
-        replaceText(
-            selection.start,
-            selection.end - selection.start,
-            clipboardText,
-            TextSelection.collapsed(
-                offset: selection.end + clipboardText.length));
-      }
+      document.edit<void>(EditOrigin.paste, (operation) {
+        // Preserve styles and embeds for internal copy-paste when enabled.
+        if ((config.clipboardConfig?.enableInternalRichPaste ?? false) &&
+            clipboardText == pastePlainText &&
+            pastePlainText.isNotEmpty &&
+            pasteDelta.isNotEmpty) {
+          replaceText(selection.start, selection.end - selection.start,
+              pasteDelta, TextSelection.collapsed(offset: selection.end),
+              operation: operation);
+        } else {
+          replaceText(
+              selection.start,
+              selection.end - selection.start,
+              clipboardText,
+              TextSelection.collapsed(
+                  offset: selection.end + clipboardText.length),
+              operation: operation);
+        }
+      });
       return true;
     }
     return false;
